@@ -3,7 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewmodels="using:Gogame.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1920" d:DesignHeight="1080"
              xmlns:views="using:Gogame.Views"
              x:Class="Gogame.TutorialView"
              x:DataType="viewmodels:TutorialViewModel">
@@ -61,19 +61,22 @@
             <GradientStop Color="#161817" Offset="1"/>
         </LinearGradientBrush>
     </Grid.Background>
-    <Viewbox Stretch="Uniform" Margin="20">
-        <StackPanel Orientation="Horizontal" Spacing="40" VerticalAlignment="Center" HorizontalAlignment="Center">
-
-            <StackPanel Width="900" Spacing="10">
-                <Button x:Name="BackToMenu" Content="Back to Menu" Click="OnBackToMenu"
-                        Classes="end-button" FontSize="18" HorizontalAlignment="Left" Margin="10"/>
+    <views:BoardLayout>
+        <views:BoardLayout.Main>
+            <Grid RowDefinitions="Auto, *">
+                <Button Grid.Row="0" x:Name="BackToMenu" Content="Back to Menu" Click="OnBackToMenu"
+                        Classes="end-button" FontSize="16" HorizontalAlignment="Left"/>
 
                 <!-- Board -->
-                <views:BoardView x:Name="BoardControl"/>
+                <Viewbox Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Center">
+                    <views:BoardView x:Name="BoardControl"/>
+                </Viewbox>
+            </Grid>
+        </views:BoardLayout.Main>
 
-            </StackPanel>
-
-             <Border x:Name="SetupPanel" Width="280" Background="#262928" VerticalAlignment="Center"
+        <!-- Setup panel -->
+        <views:BoardLayout.Side>
+            <Border x:Name="SetupPanel" Width="280" Margin="12" HorizontalAlignment="Center" Background="#262928"
                     Padding="24" IsVisible="True" CornerRadius="12"
                     BorderBrush="#3A4149" BorderThickness="1"
                     BoxShadow="0 6 24 0 #80000000">
@@ -87,7 +90,7 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center"
                                 Margin="0,16,0,0">
-						<Button x:Name="PreviousButton" Content="Previous" Margin="0, 16, 0, 0" Click="OnPreviousStep"
+                        <Button x:Name="PreviousButton" Content="Previous" Margin="0, 16, 0, 0" Click="OnPreviousStep"
                                 Classes="end-button" MaxWidth="110" Width="80"
                                 HorizontalContentAlignment="Center"/>
 
@@ -97,8 +100,8 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
-        </StackPanel>
-    </Viewbox>
+        </views:BoardLayout.Side>
+    </views:BoardLayout>
 
     <Border x:Name="BotLoadingOverlay" Background="#14171B" IsVisible="False" ZIndex="100">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">

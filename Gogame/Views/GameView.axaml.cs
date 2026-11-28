@@ -12,6 +12,7 @@ using Avalonia.Metadata;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia.Layout;
 using Gogame.Models;
 using Gogame.ViewModels;
 using System;
@@ -428,7 +429,7 @@ public partial class GameView : UserControl
             Navigator.NavigateTo(new MenuView());
         };
 
-        ResultOverlay.Content = dialog;
+        ResultOverlay.Content = new Viewbox { Child = dialog, StretchDirection = StretchDirection.DownOnly }; ;
         ResultOverlay.IsVisible = true;
     }
 
@@ -550,7 +551,7 @@ public partial class GameView : UserControl
         }
     }
 
-    //Disabling buttons when it's not the player's turn
+    // Disabling buttons when it's not the player's turn
     private void UpdateButtons()
     {
         if (board.IsGameOver)
@@ -665,7 +666,13 @@ public partial class GameView : UserControl
         var blackRow = this.FindControl<Grid>("BlackInfoRow");
         if (whiteRow != null) whiteRow.IsVisible = true;
         if (blackRow != null) blackRow.IsVisible = true;
-        var container = WhiteInfoRow.Parent as StackPanel;
+
+        // Player's text color switch
+        bool whiteAtBottom = _currentMode == GameMode.PlayerVsBot && _botColor == Stone.Black;
+        Grid.SetRow(WhiteInfoRow, whiteAtBottom ? 4 : 2);
+        Grid.SetRow(BlackInfoRow, whiteAtBottom ? 2 : 4);
+        WhiteInfoRow.FlowDirection = BlackInfoRow.FlowDirection =
+            whiteAtBottom ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
         BoardControl.DrawBoard(board);
 
@@ -675,8 +682,6 @@ public partial class GameView : UserControl
             await _botService.SendCommand("clear_board");
             await _botService.SendCommand("komi 6.5");
 
-            container.Children.Remove(WhiteInfoRow);
-            container.Children.Remove(BlackInfoRow);
 
             if (_botColor == Stone.Black)
             {
@@ -684,15 +689,8 @@ public partial class GameView : UserControl
                 string response = await _botService.SendCommand("genmove B");
                 ApplyBotMove(response);
                 _isBotThinking = false;
-                container.Children.Insert(2, BlackInfoRow);
-                container.Children.Add(WhiteInfoRow);
                 WhiteInfoRow.FlowDirection = FlowDirection.RightToLeft;
                 BlackInfoRow.FlowDirection = FlowDirection.RightToLeft;
-            }
-            else
-            {
-                container.Children.Insert(2, WhiteInfoRow);
-                container.Children.Add(BlackInfoRow);
             }
         }
         await _botService.StopAnalysisAsync();
@@ -700,6 +698,21 @@ public partial class GameView : UserControl
 
         SyncAndRefreshUI();
         UpdatePassVisibility();
+    }
+
+    // Text capture resize
+    private void OnInfoRowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        bool isWhite = sender == WhiteInfoRow;
+        TextBlock text = isWhite ? WhiteCaptureText : BlackCaptureText;
+        bool stacked = e.NewSize.Width < 420;
+
+        Grid.SetRow(text, stacked ? 1 : 0);
+        Grid.SetColumn(text, stacked || isWhite ? 0 : 1);
+        Grid.SetColumnSpan(text, stacked ? 2 : 1);
+
+        bool alignRight = stacked == isWhite;
+        text.HorizontalAlignment = alignRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     }
 
     // Coordinates for Engine
