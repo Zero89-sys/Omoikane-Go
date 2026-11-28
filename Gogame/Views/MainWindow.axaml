@@ -17,7 +17,7 @@
     <Grid>
         <TransitioningContentControl x:Name="MainContent" Content="{Binding CurrentView}" PageTransition="{x:Null}">
             <TransitioningContentControl.PageTransition>
-                <CrossFade Duration="0:0:0.4"/>
+                <CrossFade Duration="0:0:0.2"/>
             </TransitioningContentControl.PageTransition>
         </TransitioningContentControl>
 
