@@ -23,7 +23,7 @@
 
     <views:BoardLayout>
         <views:BoardLayout.Main>
-            <!-- Rows: back, turn, top player, board (takes the rest), bottom player -->
+            <!-- Rows -->
             <Grid RowDefinitions="Auto, Auto, Auto, *, Auto">
                 <Button Grid.Row="0" x:Name="BackToMenu" Content="Back to Menu" Click="OnBackToMenu"
                         Classes="end-button" FontSize="16" HorizontalAlignment="Left"/>
