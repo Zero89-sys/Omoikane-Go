@@ -78,7 +78,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center"
                                 Margin="0,16,0,0">
 
-                        <Button x:Name="NextButton" Content="Next" Margin="0, 16, 0, 0" Click="OnNexPuzzleClicked"
+                        <Button x:Name="NextButton" Content="Next" Margin="0, 16, 0, 0" Click="OnNextPuzzleClicked"
                                 Classes="end-button" MaxWidth="110" Width="80"
                                 HorizontalContentAlignment="Center"/>
                     </StackPanel>
