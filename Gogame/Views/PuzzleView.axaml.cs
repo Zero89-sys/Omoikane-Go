@@ -108,7 +108,7 @@ public partial class PuzzleView : UserControl
         }
     }
 
-    private void OnNexPuzzleClicked(object? sender, RoutedEventArgs e)
+    private void OnNextPuzzleClicked(object? sender, RoutedEventArgs e)
     {
         if (_currentPuzzleIndex + 1 < _puzzleFiles.Count)
         {
