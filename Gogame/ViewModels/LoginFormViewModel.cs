@@ -84,7 +84,7 @@ namespace Gogame.ViewModels
                 {
                     App.Session.SignIn(profile.Data, _api);
                     _ = App.Sync.SyncAsync();
-                    Navigator.NavigateTo(new ProfileView());
+                    Navigator.NavigateTo(new MenuView());
                 }
                 else
                 {

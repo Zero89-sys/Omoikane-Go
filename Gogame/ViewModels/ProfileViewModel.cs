@@ -223,6 +223,9 @@ namespace Gogame.ViewModels
         private bool _isLoadingGames;
 
         [ObservableProperty]
+        private bool _isExpanded;
+
+        [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(ShowAllText))]
         private int _totalGames;
 
@@ -230,6 +233,7 @@ namespace Gogame.ViewModels
 
         public async Task LoadHistoryAsync()
         {
+            IsExpanded = false;
             RecentGames.Clear();
             await LoadGamesAsync(0, PreviewCount);
         }
@@ -237,6 +241,7 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private async Task ShowAllGamesAsync()
         {
+            IsExpanded = true;
             while (HasMoreGames)
             {
                 if (!await LoadGamesAsync(RecentGames.Count, PageSize))
@@ -247,6 +252,7 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private async Task HideAllGamesAsync()
         {
+            IsExpanded = false;
             RecentGames.Clear();
             HasMoreGames = false;
             await LoadHistoryAsync();
