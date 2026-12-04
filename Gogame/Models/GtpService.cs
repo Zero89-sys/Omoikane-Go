@@ -246,16 +246,42 @@ namespace Gogame.Models
             exe = model = cfg = "";
             error = "";
 
-            string dir = Path.Combine(AppContext.BaseDirectory, "Engine");
-            exe = Path.Combine(dir, "katago.exe");
-            model = Path.Combine(dir, "KataGo.txt.gz");
-            cfg = Path.Combine(dir, "default_gtp.cfg");
+            bool isWindows = OperatingSystem.IsWindows();
+            if(!isWindows && !OperatingSystem.IsLinux())
+            {
+                error = "Katago is only bundled for Windows and Linux.";
+                return false;
+            }
+
+            string engineDir = Path.Combine(AppContext.BaseDirectory, "Engine");
+            string platformDir = Path.Combine(engineDir, isWindows ? "katago_win" : "katago_linux");
+
+            exe = Path.Combine(platformDir, isWindows ? "katago.exe" : "katago");
+            model = Path.Combine(engineDir, "KataGo.txt.gz");
+            cfg = Path.Combine(platformDir, "default_gtp.cfg");
 
             foreach (var (name, path) in new[] { ("EXE", exe), ("Model", model), ("Config", cfg) })
             {
                 if (!File.Exists(path))
                 {
                     error = $"{name} not found at: {path}";
+                    return false;
+                }
+            }
+
+            // Set up rights for katago
+            if (!OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    var mode = File.GetUnixFileMode(exe);
+                    if (!mode.HasFlag(UnixFileMode.UserExecute))
+                    {
+                        File.SetUnixFileMode(exe, mode | UnixFileMode.UserExecute);
+                    }
+                }catch(Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    error = $"Cannot make engine executable: {exe} ({ex.Message})";
                     return false;
                 }
             }

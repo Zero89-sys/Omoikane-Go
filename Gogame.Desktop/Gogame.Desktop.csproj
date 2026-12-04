@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-	  <ApplicationIcon>..\Gogame\Assets\Omoikane.ico</ApplicationIcon>
+	<ApplicationIcon>..\Gogame\Assets\Omoikane.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
