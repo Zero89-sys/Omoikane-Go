@@ -210,79 +210,104 @@ namespace Gogame.ViewModels
             => r.Errors.TryGetValue(key, out var list) ? string.Join("\n", list) : "";
 
         // Games history
-        private const int PreviewCount = 5;
-        private const int PageSize = 50;
+        private const int PageSize = 10;
 
         public ObservableCollection<GameHistoryRow> RecentGames { get; } = new();
 
+        // Pagination State
         [ObservableProperty]
-        private bool _hasMoreGames;
+        [NotifyPropertyChangedFor(nameof(CanGoPrevious))]
+        [NotifyPropertyChangedFor(nameof(CanGoNext))]
+        [NotifyPropertyChangedFor(nameof(PaginationText))]
+        private int _currentPage = 1;
+
         [ObservableProperty]
-        private bool _hasNoGames;
+        [NotifyPropertyChangedFor(nameof(CanGoNext))]
+        [NotifyPropertyChangedFor(nameof(PaginationText))]
+        private int _totalPages = 1;
+
         [ObservableProperty]
+        private int _totalGames;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanGoPrevious))]
+        [NotifyPropertyChangedFor(nameof(CanGoNext))]
         private bool _isLoadingGames;
 
         [ObservableProperty]
-        private bool _isExpanded;
+        private bool _hasNoGames;
 
-        [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(ShowAllText))]
-        private int _totalGames;
+        public bool CanGoPrevious => CurrentPage > 1 && !IsLoadingGames;
+        public bool CanGoNext => CurrentPage < TotalPages && !IsLoadingGames;
+        public string PaginationText => TotalGames > 0 ? $"Page {CurrentPage} of {TotalPages}" : "";
 
-        public string ShowAllText => $"Show all {TotalGames} games";
-
-        public async Task LoadHistoryAsync()
-        {
-            IsExpanded = false;
-            RecentGames.Clear();
-            await LoadGamesAsync(0, PreviewCount);
-        }
-
+        // Commands
         [RelayCommand]
-        private async Task ShowAllGamesAsync()
+        private async Task NextPageAsync()
         {
-            IsExpanded = true;
-            while (HasMoreGames)
+            if (CanGoNext)
             {
-                if (!await LoadGamesAsync(RecentGames.Count, PageSize))
-                    break;
+                CurrentPage++;
+                await LoadGamesAsync();
             }
         }
 
         [RelayCommand]
-        private async Task HideAllGamesAsync()
+        private async Task PreviousPageAsync()
         {
-            IsExpanded = false;
-            RecentGames.Clear();
-            HasMoreGames = false;
-            await LoadHistoryAsync();
+            if (CanGoPrevious)
+            {
+                CurrentPage--;
+                await LoadGamesAsync();
+            }
         }
 
-        // Loading games
-        private async Task<bool> LoadGamesAsync(int skip, int take)
+        public async Task LoadHistoryAsync()
         {
-            if (IsLoadingGames) return false;
+            CurrentPage = 1;
+            await LoadGamesAsync();
+        }
+
+        // History of games loading
+        private async Task LoadGamesAsync()
+        {
+            if (IsLoadingGames) return;
             IsLoadingGames = true;
 
             try
             {
-                var result = await _api.GetGameHistoryAsync(skip, take);
+                // Items to skip based on the current page
+                int skip = (CurrentPage - 1) * PageSize;
+
+                var result = await _api.GetGameHistoryAsync(skip, PageSize);
+
                 if(!result.Success || result.Data == null)
                 {
-                    Debug.WriteLine("[HISTORY] load failed: " +
-                string.Join("; ", result.Errors.SelectMany(e => e.Value)));
-                    return false;
-                }
-
-                foreach(var item in result.Data.Items)
-                {
-                    RecentGames.Add(GameHistoryRow.From(item));
+                    Debug.WriteLine("[HISTORY] load failed: " + string.Join("; ", result.Errors?.SelectMany(e => e.Value) ?? Array.Empty<string>()));
+                    HasNoGames = true;
+                    RecentGames.Clear();
+                    return;
                 }
 
                 TotalGames = result.Data.Total;
-                HasMoreGames = RecentGames.Count < TotalGames;
+
+                // Total pages calculation
+                TotalPages = TotalGames > 0 ? (int)Math.Ceiling((double)TotalGames / PageSize) : 1;
+
                 HasNoGames = TotalGames == 0;
-                return true;
+
+                // Refresh items
+                RecentGames.Clear();
+                foreach (var item in result.Data.Items)
+                {
+                    RecentGames.Add(GameHistoryRow.From(item));
+                }
+            }
+            catch(Exception ex)
+            {
+                Debug.WriteLine($"[HISTORY] Exception: {ex.Message}");
+                HasNoGames = true;
+                RecentGames.Clear();
             }
             finally
             {

@@ -162,10 +162,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Button Content="{Binding ShowAllText}" Command="{Binding ShowAllGamesCommand}"
-                            IsVisible="{Binding HasMoreGames}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
-                    <Button Content="Hide" Command="{Binding HideAllGamesCommand}"
-                            IsVisible="{Binding IsExpanded}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                    <!-- Pagination controls -->
+                    <StackPanel Orientation="Horizontal" Spacing="15" HorizontalAlignment="Center"
+                                Margin="0,14,0,0" IsVisible="{Binding !HasNoGames}">
+                        <Button Content="&lt; Previous" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}"/>
+                        <TextBlock Text="{Binding PaginationText}" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" MinWidth="90" TextAlignment="Center"/>
+                        <Button Content="Next &gt;" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}"/>
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </StackPanel>
