@@ -8,6 +8,8 @@ using System.Globalization;
 using System.Collections.Generic;
 using static Gogame.Models.GoGame;
 using static Gogame.TutorialView;
+using Gogame.ViewModels;
+using Avalonia.Collections;
 
 namespace Gogame.Rendering;
 
@@ -33,7 +35,7 @@ public class BoardRenderer
     private double CellSize(int boardSize) => (_boardSizePx - 2.0 * _margin) / (boardSize - 1);
 
     // Board + stones
-    public void DrawBoard(GoBoard board)
+    public void DrawBoard(GoBoard board, List<BoardMarker> markers = null)
     {
         _canvas.Children.Clear();
 
@@ -69,6 +71,102 @@ public class BoardRenderer
                     continue;
 
                 DrawStone(x, y, board.Board[x, y] == Stone.Black, cell);
+            }
+        }
+
+        // Markers (editor)
+        if(markers != null && markers.Count > 0)
+        {
+            DrawMarkers(markers, cell);
+        }
+    }
+
+    // Makrers draw (editor)
+    private void DrawMarkers(List<BoardMarker> markers, double cell)
+    {
+        double markerSize = cell * 0.6;
+        double half = markerSize / 2;
+
+        IBrush markerColor = Brushes.Red;
+
+        foreach (var marker in markers)
+        {
+            double centerX = _margin + marker.X * cell;
+            double centerY = _margin + marker.Y * cell;
+
+            // Markers
+            switch (marker.Type)
+            {
+                // Circle
+                case MarkerType.Circle:
+                    var circle = new Ellipse
+                    {
+                        Width = markerSize,
+                        Height = markerSize,
+                        Stroke = markerColor,
+                        StrokeThickness = 2
+                    };
+                    circle.RenderTransform = new Avalonia.Media.TranslateTransform(centerX - half, centerY - half);
+                    _canvas.Children.Add(circle);
+                break;
+
+                // Square
+                case MarkerType.Square:
+                    var square = new Rectangle
+                    {
+                        Width = markerSize,
+                        Height = markerSize,
+                        Stroke = markerColor,
+                        StrokeThickness = 2
+                    };
+                    square.RenderTransform = new Avalonia.Media.TranslateTransform(centerX - half, centerY - half);
+                    _canvas.Children.Add(square);
+                break;
+
+                // Triangle
+                case MarkerType.Triangle:
+                    var points = new AvaloniaList<Point>
+                    {
+                        new Point(centerX, centerY - half),
+                        new Point(centerX - half, centerY + half),
+                        new Point(centerX + half, centerY + half)
+                    };
+                    var triangle = new Polygon
+                    {
+                        Points = points,
+                        Stroke = markerColor,
+                        StrokeThickness = 2,
+                        Fill = Brushes.Transparent,
+                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+                    };
+                    _canvas.Children.Add(triangle);
+                break;
+
+                // Cross
+                case MarkerType.Cross:
+                    var line1 = new Line
+                    {
+                        StartPoint = new Point(centerX - half, centerY - half),
+                        EndPoint = new Point(centerX + half, centerY + half),
+                        Stroke = markerColor,
+                        StrokeThickness = 2,
+                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+                    };
+                    _canvas.Children.Add(line1);
+
+                    var line2 = new Line
+                    {
+                        StartPoint = new Point(centerX + half, centerY - half),
+                        EndPoint = new Point(centerX - half, centerY + half),
+                        Stroke = markerColor,
+                        StrokeThickness = 2,
+                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+                    };
+                    _canvas.Children.Add(line2);
+                break;
             }
         }
     }

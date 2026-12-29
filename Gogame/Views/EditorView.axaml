@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Gogame.ViewModels"
+             xmlns:views="using:Gogame.Views"
+             mc:Ignorable="d" d:DesignWidth="1920" d:DesignHeight="1080"
+             x:Class="Gogame.Views.EditorView"
+             x:DataType="vm:EditorViewModel">
+
+    <!-- Styles -->
+    <UserControl.Styles>
+		<StyleInclude Source="avares://Gogame/Styles/GameStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid Background="#1E2124" >
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="*"/> 
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="360"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT -->
+        <Border Grid.Column="0" Margin="0,0,8,0" Background="#262928" CornerRadius="8" Padding="16">
+            <!-- Game Library -->
+            <Grid RowDefinitions="Auto, Auto, *">
+                <TextBlock Grid.Row="0" Text="Game Library" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
+                
+                <StackPanel Grid.Row="1" Spacing="8" Margin="0, 12, 0, 12">
+				    <CheckBox Content="Edit Mode" IsChecked="{Binding IsEditMode}" Foreground="#E3E7EA"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
+                    <Button Content="Import SGF" Classes="end-button" HorizontalAlignment="Stretch" />
+                    <Button Content="New Game" Classes="end-button" HorizontalAlignment="Stretch" Command="{Binding NewGameCommand}" />
+                </StackPanel>
+                
+                <ListBox Grid.Row="2" ItemsSource="" SelectedItem="" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="4">
+                                <TextBlock Text="" Foreground="#E3E7EA" FontWeight="Medium"/>
+                                <TextBlock Text="" Foreground="#8B94A0" FontSize="12"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- CENTER -->
+        <Grid Grid.Column="1" RowDefinitions="Auto, *, Auto, Auto" Margin="8,0">
+            <Button Content="Back to Menu" Click="OnBackToMenu"
+                    Classes="end-button" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" ZIndex="10"/>
+
+            <!-- Size selection -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto, *" Margin="0,12,0,0">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                    <Button Content="9x9" Classes="end-button" Width="60" Command="{Binding SetSize9Command}"/>
+                    <Button Content="13x13" Classes="end-button" Width="60" Command="{Binding SetSize13Command}"/>
+                    <Button Content="19x19" Classes="end-button" Width="60" Command="{Binding SetSize19Command}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Board -->
+            <Viewbox Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <views:BoardView x:Name="BoardControl"/>
+            </Viewbox>
+
+            <!-- Player info -->
+            <Grid Grid.Row="2" Margin="16, 12">
+                <Grid.ColumnDefinitions>
+					<ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Black -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" Spacing="12">
+					<TextBlock Text="{Binding BlackCaptures}" FontSize="20" FontWeight="Bold" 
+                               Foreground="{Binding BlackTextColor}" VerticalAlignment="Center"/>
+                    <Ellipse Width="24" Height="24" Fill="Black" Stroke="#E3E7EA" StrokeThickness="1" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- White -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+                    <Ellipse Width="24" Height="24" Fill="White" Stroke="#E3E7EA" StrokeThickness="1" VerticalAlignment="Center"/>
+					<TextBlock Text="{Binding WhiteCaptures}" FontSize="20" FontWeight="Bold" 
+                               Foreground="{Binding WhiteTextColor}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Action Buttons -->
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0, 16">
+                <Button Content="|&lt;" Classes="end-button" Width="50" Command="{Binding GoToStartCommand}" ToolTip.Tip="First Move"/>
+                <Button Content="&lt;" Classes="end-button" Width="50" Command="{Binding StepBackCommand}" ToolTip.Tip="Previous Move"/>
+                <Button Content="Pass" Classes="end-button" Width="80" Command="{Binding PassCommand}"/>
+                <Button Content="&gt;" Classes="end-button" Width="50" Command="{Binding StepForwardCommand}" ToolTip.Tip="Next Move"/>
+                <Button Content="&gt;|" Classes="end-button" Width="50" Command="{Binding GoToEndCommand}" ToolTip.Tip="Last Move"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Edit toolbar -->
+        <Border Grid.Column="2" Margin="8,0,0,0" Background="#262928" CornerRadius="8" Padding="12" IsVisible="{Binding IsEditMode}">
+            <StackPanel Spacing="12">
+                <TextBlock Text="Edit Tools" FontSize="16" Foreground="#E3E7EA" FontWeight="Medium" HorizontalAlignment="Center"/>
+                
+                <TextBlock Text="Markers" Foreground="#8B94A0" FontWeight="Medium" Margin="0,8,0,0"/>
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" MaxWidth="100">
+                    <Button Content="▲" Command="{Binding SelectMarkerCommand}" 
+                            CommandParameter="{x:Static vm:MarkerType.Triangle}" Classes="end-button" Width="40" Margin="2" ToolTip.Tip="Triangle"/>    
+                    <Button Content="■" Command="{Binding SelectMarkerCommand}" 
+                                  CommandParameter="{x:Static vm:MarkerType.Square}" Classes="end-button" Width="40" Margin="2" ToolTip.Tip="Square"/>           
+                    <Button Content="●" Command="{Binding SelectMarkerCommand}" 
+                                  CommandParameter="{x:Static vm:MarkerType.Circle}" Classes="end-button" Width="40" Margin="2" ToolTip.Tip="Circle"/>    
+                    <Button Content="✕" Command="{Binding SelectMarkerCommand}" 
+                                  CommandParameter="{x:Static vm:MarkerType.Cross}" Classes="end-button" Width="40" Margin="2" ToolTip.Tip="Cross"/>
+                </WrapPanel>
+                
+                <Button Content="Clear Markers" Command="{Binding ClearMarkersCommand}" Classes="end-button" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- RIGHT -->
+        <Border Grid.Column="3" Margin="8,0,0,0" Background="#262928" CornerRadius="8" Padding="16">
+            <Grid RowDefinitions="Auto,Auto, *, Auto">
+                <TextBlock Grid.Row="0" Text="Game Tree" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
+
+                <!-- SGF Tree -->
+                <TreeView Grid.Row="2"  Background="Transparent">
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate >
+                            <TextBlock  Foreground="#E3E7EA"/>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+
+                <!-- Game Info -->
+                <Border Grid.Row="3" Margin="0,12,0,0" Background="#1E2124" CornerRadius="6" Padding="12">
+                  <StackPanel Spacing="8">
+                        <TextBlock Text="Comments / Info" Foreground="#8B94A0" FontWeight="Medium"/>
+                        <TextBox AcceptsReturn="True" Height="80" Watermark="Add notes for this move..." Background="Transparent"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

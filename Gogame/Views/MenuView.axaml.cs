@@ -54,6 +54,10 @@ public partial class MenuView : UserControl
     private void OnPuzzleClick(object? sender, RoutedEventArgs e)
     => Navigator.NavigateTo(new PuzzleView());
 
+    // Editor
+    private void OnEditorClick(object? sender, RoutedEventArgs e)
+    => Navigator.NavigateTo(new EditorView());
+
     // Profile
     private void OnProfileClick(object? sender, RoutedEventArgs e)
     {

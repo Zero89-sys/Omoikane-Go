@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Gogame.Models;
 using Gogame.Rendering;
+using Gogame.ViewModels;
 using System;
 using System.Collections.Generic;
 using static Gogame.Models.GoGame;
@@ -44,7 +45,7 @@ public partial class BoardView : UserControl
     public bool TryGetBoardCoordinates(Point pos, GoBoard board, out int x, out int y) =>
         _renderer.TryGetBoardCoordinates(pos, board, out x, out y);
 
-    public void DrawBoard(GoBoard board) => _renderer.DrawBoard(board);
+    public void DrawBoard(GoBoard board, List<BoardMarker> markers = null) => _renderer.DrawBoard(board, markers);
 
     public void DrawSetupStones(GoBoard board, Stone playerColor) =>
         _renderer.DrawSetupStones(board, playerColor);
