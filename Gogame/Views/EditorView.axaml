@@ -22,10 +22,10 @@
         </Grid.ColumnDefinitions>
 
         <!-- LEFT -->
-        <Border Grid.Column="0" Margin="0,0,8,0" Background="#262928" CornerRadius="8" Padding="16">
-            <!-- Game Library -->
+        <Border Grid.Column="0" Margin="0,0,8,0" Background="#262829" CornerRadius="5" Padding="16">
+            <!-- Library -->
             <Grid RowDefinitions="Auto, Auto, *">
-                <TextBlock Grid.Row="0" Text="Game Library" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
+                <TextBlock Grid.Row="0" Text="Library" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
                 
                 <StackPanel Grid.Row="1" Spacing="8" Margin="0, 12, 0, 12">
 				    <CheckBox Content="Edit Mode" IsChecked="{Binding IsEditMode}" Foreground="#E3E7EA"/>
@@ -101,7 +101,7 @@
         </Grid>
 
         <!-- Edit toolbar -->
-        <Border Grid.Column="2" Margin="8,0,0,0" Background="#262928" CornerRadius="8" Padding="12" IsVisible="{Binding IsEditMode}">
+        <Border Grid.Column="2" Margin="8,0,0,0" Background="#262829" CornerRadius="5" Padding="12" IsVisible="{Binding IsEditMode}">
             <StackPanel Spacing="12">
                 <TextBlock Text="Edit Tools" FontSize="16" Foreground="#E3E7EA" FontWeight="Medium" HorizontalAlignment="Center"/>
                 
@@ -122,7 +122,7 @@
         </Border>
 
         <!-- RIGHT -->
-        <Border Grid.Column="3" Margin="8,0,0,0" Background="#262928" CornerRadius="8" Padding="16">
+        <Border Grid.Column="3" Margin="8,0,0,0" Background="#262829" CornerRadius="5" Padding="16">
             <Grid RowDefinitions="Auto,Auto, *, Auto">
                 <TextBlock Grid.Row="0" Text="Game Tree" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
 

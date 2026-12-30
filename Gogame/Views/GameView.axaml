@@ -63,8 +63,8 @@
 
         <views:BoardLayout.Side>
             <!-- Setup panel -->
-            <Border x:Name="SetupPanel" Width="280" Margin="12" Background="#262928" HorizontalAlignment="Center"
-                    Padding="24" CornerRadius="12"
+            <Border x:Name="SetupPanel" Width="280" Margin="12" Background="#262829" HorizontalAlignment="Center"
+                    Padding="24" CornerRadius="8"
                     BorderBrush="#3A4149" BorderThickness="1"
                     BoxShadow="0 6 24 0 #80000000">
                 <StackPanel Spacing="14">
