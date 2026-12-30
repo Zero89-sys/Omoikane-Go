@@ -41,6 +41,7 @@ namespace Gogame.Dto
         public bool IsWin { get; set; }
         public int BoardSize { get; set; }
         public DateTime PlayedAtUtc { get; set; }
+        public string SgfContent { get; set; } = string.Empty;
     }
 
     public class GameHistoryPage
@@ -51,6 +52,7 @@ namespace Gogame.Dto
 
     public class GameHistoryRow
     {
+        public int Id { get; init; }
         public string Opponent { get; init; } = "";
         public string RatingText { get; init; } = "";
         public bool HasRating => RatingText.Length > 0;
@@ -58,6 +60,7 @@ namespace Gogame.Dto
         public bool IsWin { get; init; }
         public string BoardText { get; init; } = "";
         public string DateText { get; init; } = "";
+        public string SgfContent { get; init; } = string.Empty;
 
         public static GameHistoryRow From(GameHistoryItemDto g)
         {
@@ -65,6 +68,7 @@ namespace Gogame.Dto
 
             return new GameHistoryRow
             {
+                Id = g.Id,
                 Opponent = $"vs. {g.Opponent}",
                 RatingText = string.IsNullOrEmpty(g.OpponentRating) ? "" : $"({g.OpponentRating})",
                 Result = g.Result,
@@ -72,7 +76,8 @@ namespace Gogame.Dto
                 BoardText = $"{g.BoardSize}×{g.BoardSize}",
                 DateText = local.Year == DateTime.Now.Year
                     ? local.ToString("MMM d", CultureInfo.InvariantCulture)
-                    : local.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+                    : local.ToString("MMM d, yyyy", CultureInfo.InvariantCulture),
+                SgfContent = g.SgfContent ?? string.Empty
             };
         }
     }

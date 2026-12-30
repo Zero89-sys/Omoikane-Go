@@ -56,7 +56,7 @@ public partial class MenuView : UserControl
 
     // Editor
     private void OnEditorClick(object? sender, RoutedEventArgs e)
-    => Navigator.NavigateTo(new EditorView());
+    => Navigator.NavigateTo(new EditorView(App.Api));
 
     // Profile
     private void OnProfileClick(object? sender, RoutedEventArgs e)

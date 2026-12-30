@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:dto="using:Gogame.Dto"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Gogame.ViewModels"
              xmlns:views="using:Gogame.Views"
@@ -15,7 +16,7 @@
 
     <Grid Background="#1E2124" >
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="360"/>
             <ColumnDefinition Width="*"/> 
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="360"/>
@@ -24,7 +25,7 @@
         <!-- LEFT -->
         <Border Grid.Column="0" Margin="0,0,8,0" Background="#262829" CornerRadius="5" Padding="16">
             <!-- Library -->
-            <Grid RowDefinitions="Auto, Auto, *">
+            <Grid RowDefinitions="Auto, Auto, Auto, Auto, Auto">
                 <TextBlock Grid.Row="0" Text="Library" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
                 
                 <StackPanel Grid.Row="1" Spacing="8" Margin="0, 12, 0, 12">
@@ -36,16 +37,41 @@
                     <Button Content="New Game" Classes="end-button" HorizontalAlignment="Stretch" Command="{Binding NewGameCommand}" />
                 </StackPanel>
                 
-                <ListBox Grid.Row="2" ItemsSource="" SelectedItem="" Background="Transparent">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="4">
-                                <TextBlock Text="" Foreground="#E3E7EA" FontWeight="Medium"/>
-                                <TextBlock Text="" Foreground="#8B94A0" FontSize="12"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <!-- History of games -->
+                <Grid Grid.Row="3">
+                    <ListBox ItemsSource="{Binding GameHistory}" SelectedItem="{Binding SelectedGame}" CornerRadius="5" Background="#1E2124" Padding="1">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="dto:GameHistoryRow">
+                                <Border Background="Transparent" Padding="4,6" CornerRadius="4" Margin="0,1">
+                                    <Grid ColumnDefinitions="*, Auto">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Opponent}" Foreground="#E3E7EA" 
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                            <Border Classes="badge" Classes.win="{Binding IsWin}" Padding="8,4" CornerRadius="3">
+												<TextBlock Text="{Binding Result}" FontSize="10"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding BoardText}" Foreground="#8B94A0" VerticalAlignment="Center" FontSize="10"/>
+                                            <TextBlock Text="{Binding DateText}" Foreground="#8B94A0" VerticalAlignment="Center" FontSize="10" Width="50" TextAlignment="Right"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+        
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="OrangeRed" 
+                               HorizontalAlignment="Center" VerticalAlignment="Center" 
+                               IsVisible="{Binding HasError}" Margin="8" FontWeight="Medium"/>
+                </Grid>
+
+                <!-- Pagination controls -->
+                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,12,0,0">
+                    <Button Content="&lt;" Classes="end-button" Width="40" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevPage}"/>
+                    <TextBlock Text="{Binding PageText}" VerticalAlignment="Center" Foreground="#8B94A0" FontSize="12" Margin="8,0"/>
+                    <Button Content="&gt;" Classes="end-button" Width="40" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNextPage}"/>
+                </StackPanel>
             </Grid>
         </Border>
 

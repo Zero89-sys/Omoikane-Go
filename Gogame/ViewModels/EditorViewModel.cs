@@ -2,11 +2,15 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gogame.Dto;
 using Gogame.Migrations;
+using Gogame.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Text;
+using System.Threading.Tasks;
 using static Gogame.Models.GoGame;
 using static Gogame.Models.GoGame.GoBoard;
 
@@ -34,6 +38,9 @@ namespace Gogame.ViewModels
     }
     public partial class EditorViewModel : ViewModelBase
     {
+        private readonly ApiClient _apiClient;
+        private readonly LocalDbService _localDbService;
+        private bool _isLocalHistory = false;
         public GoBoard Board { get; set; }
         public List<MoveRecord> MoveHistory { get; } = new();
         public List<BoardMarker> Markers { get; } = new();
@@ -60,8 +67,10 @@ namespace Gogame.ViewModels
         public IBrush WhiteTextColor => CurrentPlacingColor == Stone.White ? Brushes.White : new SolidColorBrush(Color.Parse("#8B94A0"));
 
         public event Action? BoardChanged;
-        public EditorViewModel()
+        public EditorViewModel(ApiClient apiClient)
         {
+            _apiClient = apiClient;
+            _localDbService = new LocalDbService();
             Board = new GoBoard(19);
         }
 
@@ -265,6 +274,158 @@ namespace Gogame.ViewModels
         {
             BlackCaptures = Board.BlackCaptures;
             WhiteCaptures = Board.WhiteCaptures;
+        }
+
+        [ObservableProperty]
+        private ObservableCollection<GameHistoryRow> _gameHistory = new();
+        [ObservableProperty]
+        private GameHistoryRow? _selectedGame;
+        [ObservableProperty]
+        private int _currentPage = 0;
+        [ObservableProperty]
+        private int _totalPages = 1;
+        [ObservableProperty]
+        private string _pageText = "Page 1 / 1";
+        [ObservableProperty]
+        private bool _canGoNextPage;
+        [ObservableProperty]
+        private bool _canGoPrevPage;
+        [ObservableProperty]
+        private string _errorMessage;
+        [ObservableProperty]
+        private bool _hasError = false;
+
+        // Current game history page
+        partial void OnCurrentPageChanged(int value)
+        {
+            PageText = $"Page {value + 1} / {TotalPages}";
+            CanGoPrevPage = value > 0;
+            CanGoNextPage = value < TotalPages - 1;
+        }
+
+        // Total amount of pages
+        partial void OnTotalPagesChanged(int value)
+        {
+            PageText = $"Page {CurrentPage + 1} / {value}";
+            CanGoNextPage = CurrentPage < value - 1;
+        }
+
+        // Game history load
+        public async Task LoadHistoryAsync()
+        {
+            bool isLoggedIn = App.Session?.IsLoggedIn == true;
+            _isLocalHistory = !isLoggedIn;
+
+            int skip = CurrentPage * 10;
+            int take = 10;
+
+            GameHistoryPage? result = null;
+            try
+            {
+                if (isLoggedIn)
+                {
+                    var apiResult = await _apiClient.GetGameHistoryAsync(skip, take);
+                    if (apiResult.Success)
+                    {
+                        result = apiResult.Data;
+                    }
+                    else
+                    {
+                        ErrorMessage = "Failed to load game history.";
+                        HasError = true;
+                    }
+                }
+                else
+                {
+                    result = await _localDbService.GetLocalGamesAsync(skip, take);
+                }
+
+                if(result != null)
+                {
+                    GameHistory.Clear();
+                    ErrorMessage = string.Empty;
+                    HasError = false;
+                    foreach (var item in result.Items)
+                    {
+                        GameHistory.Add(GameHistoryRow.From(item));
+                    }
+
+                    TotalPages = Math.Max(1, (int)Math.Ceiling(result.Total / 10.0));
+                }
+            }catch (Exception ex)
+            {
+                Debug.WriteLine($"Failed to load history in the editor: {ex.Message}");
+            }
+
+        }
+
+        // Next game history page button
+        [RelayCommand]
+        private async Task NextPage()
+        {
+            if (CanGoNextPage)
+            {
+                CurrentPage++;
+                await LoadHistoryAsync();
+            }
+        }
+
+        // Previous game history page button
+        [RelayCommand]
+        private async Task PreviousPage()
+        {
+            if (CanGoPrevPage)
+            {
+                CurrentPage--;
+                await LoadHistoryAsync();
+            }
+        }
+
+        partial void OnSelectedGameChanged(GameHistoryRow? value)
+        {
+            if (value != null)
+            {
+                _ = LoadSgfForReviewAsync(value.Id);
+            }
+        }
+
+        // Sgf load for game review
+        private async Task LoadSgfForReviewAsync(int gameId)
+        {
+            try
+            {
+                string sgfString = string.Empty;
+
+                if (_isLocalHistory)
+                {
+                    sgfString = await _localDbService.GetLocalSgfAsync(gameId);
+                }
+                else
+                {
+                    sgfString = SelectedGame.SgfContent;
+                }
+
+                if (!string.IsNullOrEmpty(sgfString))
+                {
+                    var moves = SgfParser.ExtractMainBranchMoves(sgfString, out int size);
+
+                    MoveHistory.Clear();
+                    Markers.Clear();
+                    Board = new GoBoard(size);
+                    MoveHistory.AddRange(moves);
+
+                    CurrentMoveIndex = 0;
+                    CurrentPlacingColor = Stone.Black;
+
+                    // Jump to end of game for review
+                    CurrentMoveIndex = MoveHistory.Count;
+                    ReplayMoves();
+                }
+            }catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error loading SGF: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine(ex.StackTrace);
+            }
         }
     }
 }

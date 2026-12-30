@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Gogame.Models;
 using Gogame.ViewModels;
 using System.Linq;
 using static Gogame.Models.GoGame;
@@ -11,10 +12,10 @@ namespace Gogame.Views;
 public partial class EditorView : UserControl
 {
     private EditorViewModel _viewModel;
-    public EditorView()
+    public EditorView(ApiClient apiClient)
     {
         InitializeComponent();
-        _viewModel = new EditorViewModel();
+        _viewModel = new EditorViewModel(apiClient);
         DataContext = _viewModel;
 
         BoardControl.BoardPointerPressed += OnBoardPointerPressed;
@@ -27,6 +28,7 @@ public partial class EditorView : UserControl
         };
 
         BoardControl.DrawBoard(_viewModel.Board);
+        _ = _viewModel.LoadHistoryAsync();
     }
 
     private void RedrawBoard()

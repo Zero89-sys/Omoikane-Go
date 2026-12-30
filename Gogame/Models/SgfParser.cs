@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static Gogame.Models.GoGame.GoBoard;
 using static Gogame.TutorialView;
 
 namespace Gogame.Models
@@ -231,7 +232,7 @@ namespace Gogame.Models
             return options;
         }
 
-        // Pomocná metoda pro konverzi SGF souřadnic
+        // Helper method for converting SGF coordinates
         private static (int x, int y) ConvertCoords(string sgfCoords)
         {
             if(string.IsNullOrEmpty(sgfCoords) || sgfCoords.Length < 2)
@@ -255,6 +256,87 @@ namespace Gogame.Models
                 if (childMove != null) return childMove;
             }
             return null;
+        }
+
+        // Extraction for main branch moves (editor)
+        public static List<MoveRecord> ExtractMainBranchMoves(string sgfText, out int boardSize)
+        {
+            var moves = new List<MoveRecord>();
+            boardSize = 19;
+            int index = 0;
+
+            while (index < sgfText.Length)
+            {
+                char c = sgfText[index];
+                
+                // Tree structure characters skip
+                if(c == '(' || c == ')' || c == ';')
+                {
+                    index++;
+                    continue;
+                }
+
+                string key = "";
+                while(index < sgfText.Length && char.IsLetter(sgfText[index]))
+                {
+                    key += sgfText[index];
+                    index++;
+                }
+
+                // Property values in []
+                var values = new List<string>();
+                while(index < sgfText.Length && sgfText[index] == '[')
+                {
+                    index++;
+                    string val = "";
+                    while(index < sgfText.Length && sgfText[index] != ']')
+                    {
+                        if (sgfText[index] == '\\' && index + 1 < sgfText.Length)
+                        {
+                            val += sgfText[index + 1];
+                            index += 2;
+                        }
+                        else
+                        {
+                            val += sgfText[index];
+                            index++;
+                        }
+                    }
+
+                    if(index < sgfText.Length && sgfText[index] == ']')
+                    {
+                        index++;
+                    }
+                    values.Add(val);
+                }
+
+                // Find board size
+                if(key == "SZ" && values.Count > 0 && int.TryParse(values[0], out int sz))
+                {
+                    boardSize = sz;
+                }
+                else if((key == "B" || key == "W") && values.Count > 0) // Finding moves
+                {
+                    string val = values[0];
+                    bool isPass = string.IsNullOrEmpty(val) || (val == "tt" && boardSize <= 19);
+                    int x = -1;
+                    int y = -1;
+                    if(!isPass && val.Length >= 2)
+                    {
+                        x = val[0] - 'a';
+                        y = val[1] - 'a';
+                    }
+
+                    GoGame.Stone color = key == "B" ? GoGame.Stone.Black : GoGame.Stone.White;
+                    moves.Add(new MoveRecord(color, x, y, isPass));
+                }
+
+                if (string.IsNullOrEmpty(key) && values.Count == 0)
+                {
+                    index++;
+                }
+            }
+            return moves;
         }
     }
 }
