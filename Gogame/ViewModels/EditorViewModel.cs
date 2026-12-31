@@ -84,11 +84,15 @@ namespace Gogame.ViewModels
         [RelayCommand]
         public void NewGame()
         {
+            _setupStones.Clear();
+
             Board = new GoBoard(Board.Size);
             MoveHistory.Clear();
             Markers.Clear();
+
             CurrentMoveIndex = 0;
             CurrentPlacingColor = Stone.Black;
+
             UpdateCaptures();
             BoardChanged?.Invoke();
         }
@@ -105,6 +109,7 @@ namespace Gogame.ViewModels
         private void ChangeSize(int size)
         {
             if (Board.Size == size) return;
+            _setupStones.Clear();
             Board = new GoBoard(size);
             MoveHistory.Clear();
             Markers.Clear();
@@ -248,6 +253,15 @@ namespace Gogame.ViewModels
         private void ReplayMoves()
         {
             Board.Reset();
+
+            foreach(var setupStone in _setupStones)
+            {
+                if(Board.IsOnBoard(setupStone.X, setupStone.Y))
+                {
+                    Board.Board[setupStone.X, setupStone.Y] = setupStone.Color;
+                }
+            }
+
             CurrentPlacingColor = Stone.Black;
 
             for(int i = 0; i < CurrentMoveIndex; i++)
@@ -291,9 +305,21 @@ namespace Gogame.ViewModels
         [ObservableProperty]
         private bool _canGoPrevPage;
         [ObservableProperty]
+        private string _noHistoryGames;
+        [ObservableProperty]
+        private bool _hasNoHistory = false;
+        [ObservableProperty]
         private string _errorMessage;
         [ObservableProperty]
         private bool _hasError = false;
+        private readonly List<SgfSetupStone> _setupStones = new();
+        [ObservableProperty]
+        private string? _errorImportSgfMessage;
+        public bool HasImportSgfError => !string.IsNullOrWhiteSpace(ErrorImportSgfMessage);
+        partial void OnErrorImportSgfMessageChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasImportSgfError));
+        }
 
         // Current game history page
         partial void OnCurrentPageChanged(int value)
@@ -342,15 +368,24 @@ namespace Gogame.ViewModels
 
                 if(result != null)
                 {
+                    HasError = false;
                     GameHistory.Clear();
                     ErrorMessage = string.Empty;
-                    HasError = false;
-                    foreach (var item in result.Items)
+                    if(result.Items.Count == 0)
                     {
-                        GameHistory.Add(GameHistoryRow.From(item));
+                        HasNoHistory = true;
+                        NoHistoryGames = "No history of games";
+                        TotalPages = 1;
                     }
+                    else
+                    {
+                        foreach (var item in result.Items)
+                        {
+                            GameHistory.Add(GameHistoryRow.From(item));
+                        }
 
-                    TotalPages = Math.Max(1, (int)Math.Ceiling(result.Total / 10.0));
+                        TotalPages = Math.Max(1, (int)Math.Ceiling(result.Total / 10.0));
+                    }
                 }
             }catch (Exception ex)
             {
@@ -402,17 +437,18 @@ namespace Gogame.ViewModels
                 }
                 else
                 {
-                    sgfString = SelectedGame.SgfContent;
+                    sgfString = SelectedGame?.SgfContent ?? string.Empty;
                 }
 
                 if (!string.IsNullOrEmpty(sgfString))
                 {
-                    var moves = SgfParser.ExtractMainBranchMoves(sgfString, out int size);
+                    var parsed = SgfParser.ParseForEditor(sgfString);
 
                     MoveHistory.Clear();
                     Markers.Clear();
-                    Board = new GoBoard(size);
-                    MoveHistory.AddRange(moves);
+
+                    Board = new GoBoard(parsed.BoardSize);
+                    MoveHistory.AddRange(parsed.Moves);
 
                     CurrentMoveIndex = 0;
                     CurrentPlacingColor = Stone.Black;
@@ -425,6 +461,45 @@ namespace Gogame.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"Error loading SGF: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine(ex.StackTrace);
+            }
+        }
+
+        // Check if the sgf file can be loaded
+        public bool TryLoadSgf(string sgf)
+        {
+            try
+            {
+                ErrorMessage = null;
+
+                if (string.IsNullOrWhiteSpace(sgf))
+                {
+                    ErrorImportSgfMessage = "SGF content is empty.";
+                    return false;
+                }
+
+                var parsed = SgfParser.ParseForEditor(sgf);
+
+                _setupStones.Clear();
+                _setupStones.AddRange(parsed.SetupStones);
+
+                MoveHistory.Clear();
+                Markers.Clear();
+
+                Board = new GoBoard(parsed.BoardSize);
+
+                MoveHistory.AddRange(parsed.Moves);
+
+                // Start at the end of the imported game
+                CurrentMoveIndex = MoveHistory.Count;
+
+                ReplayMoves();
+
+                return true;
+            }
+            catch(Exception ex)
+            {
+                ErrorImportSgfMessage = $"Could not load SGF: {ex.Message}";
+                return false;
             }
         }
     }

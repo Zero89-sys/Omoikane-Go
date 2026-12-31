@@ -2,8 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Gogame.Models;
 using Gogame.ViewModels;
+using System;
+using System.IO;
 using System.Linq;
 using static Gogame.Models.GoGame;
 
@@ -89,6 +92,78 @@ public partial class EditorView : UserControl
         else
         {
             BoardControl.RemoveGhostStone();
+        }
+    }
+
+    // Sgf import
+    private async void OnImportSgfClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
+
+            if (storageProvider is null) return;
+
+            var files = await storageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Import SGF file",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("SGF files")
+                    {
+                        Patterns = new[] { "*.sgf" }
+                    },
+                    new FilePickerFileType("All files")
+                    {
+                        Patterns = new[] { "*.*" }
+                    }
+                }
+            });
+
+            if (files.Count == 0) return;
+
+            var file = files[0];
+
+            await using var stream = await file.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+
+            string sgfText = await reader.ReadToEndAsync();
+
+            _viewModel.TryLoadSgf(sgfText);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ErrorImportSgfMessage = $"Import failed: {ex.Message}";
+        }
+    }
+
+    // Overlay for sgf paste
+    private void OnShowPasteClick(object? sender, RoutedEventArgs e)
+    {
+        _viewModel.ErrorMessage = null;
+        PasteSgfTextBox.Text = string.Empty;
+        PasteOverlay.IsVisible = true;
+
+        PasteSgfTextBox.Focus();
+    }
+
+    // Cancel paste
+    private void OnCancelPasteClick(object? sender, RoutedEventArgs e)
+    {
+        _viewModel.ErrorMessage = null;
+        PasteOverlay.IsVisible= false;
+    }
+
+    // Load pasted sgf string
+    private void OnLoadPasteSgfClick(object? sender, RoutedEventArgs e)
+    {
+        string sgfText = PasteSgfTextBox.Text ?? string.Empty;
+        bool success = _viewModel.TryLoadSgf(sgfText);
+
+        if (success)
+        {
+            PasteOverlay.IsVisible = false;
         }
     }
 }

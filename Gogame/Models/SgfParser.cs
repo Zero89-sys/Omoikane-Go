@@ -4,11 +4,24 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static Gogame.Models.GoGame;
 using static Gogame.Models.GoGame.GoBoard;
 using static Gogame.TutorialView;
 
 namespace Gogame.Models
 {
+    internal class SgfSetupStone
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public Stone Color { get; set; }
+    }
+    internal class SgfEditorData
+    {
+        public int BoardSize { get; set; } = 19;
+        public List<SgfSetupStone> SetupStones { get; } = new();
+        public List<MoveRecord> Moves { get; } = new();
+    }
     internal class SgfParser
     {
         private class SgfNode
@@ -258,85 +271,109 @@ namespace Gogame.Models
             return null;
         }
 
-        // Extraction for main branch moves (editor)
-        public static List<MoveRecord> ExtractMainBranchMoves(string sgfText, out int boardSize)
+        // Sgf parser for files
+        public static SgfEditorData ParseForEditor(string sgfText)
         {
-            var moves = new List<MoveRecord>();
-            boardSize = 19;
-            int index = 0;
-
-            while (index < sgfText.Length)
+            var data = new SgfEditorData();
+            if (string.IsNullOrEmpty(sgfText))
             {
-                char c = sgfText[index];
-                
-                // Tree structure characters skip
-                if(c == '(' || c == ')' || c == ';')
+                return data;
+            }
+
+            int index = 0;
+            var rootContainer = new SgfNode();
+            ParseNodes(sgfText, ref index, rootContainer);
+
+            if (rootContainer.Children.Count == 0){
+                return data;
+            }
+
+            var rootNode = rootContainer.Children[0];
+
+            // Board size
+            if(rootNode.Properties.TryGetValue("SZ", out var sizeValues) && sizeValues.Count > 0)
+            {
+                string sizeText = sizeValues[0];
+
+                if (sizeText.Contains(":"))
                 {
-                    index++;
-                    continue;
+                    sizeText = sizeText.Split(':')[0];
                 }
 
-                string key = "";
-                while(index < sgfText.Length && char.IsLetter(sgfText[index]))
+                if(int.TryParse(sizeText, out int boardSize))
                 {
-                    key += sgfText[index];
-                    index++;
-                }
-
-                // Property values in []
-                var values = new List<string>();
-                while(index < sgfText.Length && sgfText[index] == '[')
-                {
-                    index++;
-                    string val = "";
-                    while(index < sgfText.Length && sgfText[index] != ']')
-                    {
-                        if (sgfText[index] == '\\' && index + 1 < sgfText.Length)
-                        {
-                            val += sgfText[index + 1];
-                            index += 2;
-                        }
-                        else
-                        {
-                            val += sgfText[index];
-                            index++;
-                        }
-                    }
-
-                    if(index < sgfText.Length && sgfText[index] == ']')
-                    {
-                        index++;
-                    }
-                    values.Add(val);
-                }
-
-                // Find board size
-                if(key == "SZ" && values.Count > 0 && int.TryParse(values[0], out int sz))
-                {
-                    boardSize = sz;
-                }
-                else if((key == "B" || key == "W") && values.Count > 0) // Finding moves
-                {
-                    string val = values[0];
-                    bool isPass = string.IsNullOrEmpty(val) || (val == "tt" && boardSize <= 19);
-                    int x = -1;
-                    int y = -1;
-                    if(!isPass && val.Length >= 2)
-                    {
-                        x = val[0] - 'a';
-                        y = val[1] - 'a';
-                    }
-
-                    GoGame.Stone color = key == "B" ? GoGame.Stone.Black : GoGame.Stone.White;
-                    moves.Add(new MoveRecord(color, x, y, isPass));
-                }
-
-                if (string.IsNullOrEmpty(key) && values.Count == 0)
-                {
-                    index++;
+                    data.BoardSize = boardSize;
                 }
             }
-            return moves;
+
+            // Setup stones
+            AddSetupStones(rootNode, "AB", Stone.Black, data);
+            AddSetupStones(rootNode, "AW", Stone.White, data);
+            AddSetupStones(rootNode, "AE", Stone.Empty, data);
+            
+            //Main branch moves
+            var currentNode = rootNode;
+            while (currentNode != null)
+            {
+                if(currentNode.Properties.TryGetValue("B", out var blackValues) && blackValues.Count > 0)
+                {
+                    AddMove(data, blackValues[0], Stone.Black);
+                }else if(currentNode.Properties.TryGetValue("W", out var whiteValues) && whiteValues.Count > 0)
+                {
+                    AddMove(data, whiteValues[0], Stone.White);
+                }
+
+                currentNode = currentNode.Children.Count > 0 ? currentNode.Children[0] : null;
+            }
+
+            return data;
+        }
+
+        // Starting position
+        private static void AddSetupStones(SgfNode node, string propertyKey, Stone color, SgfEditorData data)
+        {
+            if (!node.Properties.TryGetValue(propertyKey, out var values)) return;
+
+            foreach(var value in values)
+            {
+                var (x, y) = ConvertCoords(value);
+
+                if(x >= 0 && y >= 0)
+                {
+                    data.SetupStones.Add(new SgfSetupStone
+                    {
+                        X = x,
+                        Y = y,
+                        Color = color
+                    });
+                }
+            }
+        }
+
+        // Moves from sgf
+        private static void AddMove(SgfEditorData data, string sgfPoint, Stone color)
+        {
+            bool isPass = string.IsNullOrWhiteSpace(sgfPoint) || sgfPoint == "tt";
+
+            int x = -1;
+            int y = -1;
+
+            if (!isPass)
+            {
+                var coords = ConvertCoords(sgfPoint);
+
+                if(coords.x >= 0 && coords.y >= 0)
+                {
+                    x = coords.x;
+                    y = coords.y;
+                }
+                else
+                {
+                    isPass = true;
+                }
+            }
+
+            data.Moves.Add(new MoveRecord(color, x, y, isPass));
         }
     }
 }

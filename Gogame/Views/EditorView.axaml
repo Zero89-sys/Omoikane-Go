@@ -33,7 +33,12 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
-                    <Button Content="Import SGF" Classes="end-button" HorizontalAlignment="Stretch" />
+                    <Grid ColumnDefinitions="*, *">
+						<Button Grid.Column="0" Content="Import SGF" Classes="end-button" 
+                                Margin="0,0,3,0" HorizontalAlignment="Stretch" Click="OnImportSgfClick"/>
+                        <Button Grid.Column="1" Content="Paste SGF" Classes="end-button" 
+                                Margin="3,0,0,0" HorizontalAlignment="Stretch" Click="OnShowPasteClick"/>
+                    </Grid>
                     <Button Content="New Game" Classes="end-button" HorizontalAlignment="Stretch" Command="{Binding NewGameCommand}" />
                 </StackPanel>
                 
@@ -63,7 +68,11 @@
         
                     <TextBlock Text="{Binding ErrorMessage}" Foreground="OrangeRed" 
                                HorizontalAlignment="Center" VerticalAlignment="Center" 
-                               IsVisible="{Binding HasError}" Margin="8" FontWeight="Medium"/>
+                               IsVisible="{Binding HasError}" Margin="8" FontWeight="Medium" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{Binding NoHistoryGames}" Foreground="Gray" 
+                               HorizontalAlignment="Center" VerticalAlignment="Center" 
+                               IsVisible="{Binding HasNoHistory}" Margin="8" FontWeight="Medium"/>
                 </Grid>
 
                 <!-- Pagination controls -->
@@ -169,6 +178,31 @@
                     </StackPanel>
                 </Border>
             </Grid>
+        </Border>
+
+        <!-- Paste SGF overlay -->
+        <Border x:Name="PasteOverlay" Grid.ColumnSpan="4" Background="#CC101214"
+                IsVisible="False" ZIndex="100">
+			<Border Background="#262928" CornerRadius="8" Padding="16"
+                    Width="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+				
+                <StackPanel Spacing="10">
+					<TextBlock Text="Paste SGF" FontSize="16" Foreground="#E3E7EA"
+                               FontWeight="Medium"/>
+
+                    <TextBox x:Name="PasteSgfTextBox" AcceptsReturn="True" TextWrapping="Wrap"
+                             Height="220" FontFamily="Consolas, Courier New" Watermark="(;GM[1]FF[4]SZ[19];B[pd];W[dp])"/>
+
+                    <TextBlock Text="{Binding ErrorImportSgfMessage}" Foreground="OrangeRed"
+                               FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasImportSgfError}"/>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                Spacing="8">
+						<Button Content="Cancel" Classes="end-button" Click="OnCancelPasteClick"/>
+                        <Button Content="Load SGF" Classes="end-button" Click="OnLoadPasteSgfClick"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </Border>
     </Grid>
 </UserControl>
