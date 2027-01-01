@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Gogame.ViewModels;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,17 +11,11 @@ using static Gogame.TutorialView;
 
 namespace Gogame.Models
 {
-    internal class SgfSetupStone
+    public class SgfSetupStone
     {
         public int X { get; set; }
         public int Y { get; set; }
         public Stone Color { get; set; }
-    }
-    internal class SgfEditorData
-    {
-        public int BoardSize { get; set; } = 19;
-        public List<SgfSetupStone> SetupStones { get; } = new();
-        public List<MoveRecord> Moves { get; } = new();
     }
     internal class SgfParser
     {
@@ -271,66 +266,8 @@ namespace Gogame.Models
             return null;
         }
 
-        // Sgf parser for files
-        public static SgfEditorData ParseForEditor(string sgfText)
-        {
-            var data = new SgfEditorData();
-            if (string.IsNullOrEmpty(sgfText))
-            {
-                return data;
-            }
-
-            int index = 0;
-            var rootContainer = new SgfNode();
-            ParseNodes(sgfText, ref index, rootContainer);
-
-            if (rootContainer.Children.Count == 0){
-                return data;
-            }
-
-            var rootNode = rootContainer.Children[0];
-
-            // Board size
-            if(rootNode.Properties.TryGetValue("SZ", out var sizeValues) && sizeValues.Count > 0)
-            {
-                string sizeText = sizeValues[0];
-
-                if (sizeText.Contains(":"))
-                {
-                    sizeText = sizeText.Split(':')[0];
-                }
-
-                if(int.TryParse(sizeText, out int boardSize))
-                {
-                    data.BoardSize = boardSize;
-                }
-            }
-
-            // Setup stones
-            AddSetupStones(rootNode, "AB", Stone.Black, data);
-            AddSetupStones(rootNode, "AW", Stone.White, data);
-            AddSetupStones(rootNode, "AE", Stone.Empty, data);
-            
-            //Main branch moves
-            var currentNode = rootNode;
-            while (currentNode != null)
-            {
-                if(currentNode.Properties.TryGetValue("B", out var blackValues) && blackValues.Count > 0)
-                {
-                    AddMove(data, blackValues[0], Stone.Black);
-                }else if(currentNode.Properties.TryGetValue("W", out var whiteValues) && whiteValues.Count > 0)
-                {
-                    AddMove(data, whiteValues[0], Stone.White);
-                }
-
-                currentNode = currentNode.Children.Count > 0 ? currentNode.Children[0] : null;
-            }
-
-            return data;
-        }
-
         // Starting position
-        private static void AddSetupStones(SgfNode node, string propertyKey, Stone color, SgfEditorData data)
+        private static void AddSetupStones(SgfNode node, string propertyKey, Stone color, List<SgfSetupStone> targetList)
         {
             if (!node.Properties.TryGetValue(propertyKey, out var values)) return;
 
@@ -340,7 +277,7 @@ namespace Gogame.Models
 
                 if(x >= 0 && y >= 0)
                 {
-                    data.SetupStones.Add(new SgfSetupStone
+                    targetList.Add(new SgfSetupStone
                     {
                         X = x,
                         Y = y,
@@ -350,30 +287,75 @@ namespace Gogame.Models
             }
         }
 
-        // Moves from sgf
-        private static void AddMove(SgfEditorData data, string sgfPoint, Stone color)
+        // Parse for game tree
+        public static GameTreeNode ParseToTree(string sgfText, out int boardSize)
         {
-            bool isPass = string.IsNullOrWhiteSpace(sgfPoint) || sgfPoint == "tt";
+            boardSize = 19;
+            var rootTreeNode = new GameTreeNode();
 
-            int x = -1;
-            int y = -1;
-
-            if (!isPass)
+            if(string.IsNullOrEmpty(sgfText))
             {
-                var coords = ConvertCoords(sgfPoint);
+                return rootTreeNode;
+            }
 
-                if(coords.x >= 0 && coords.y >= 0)
+            int index = 0;
+            var rootContainer = new SgfNode();
+            ParseNodes(sgfText, ref index, rootContainer);
+
+            if(rootContainer.Children.Count == 0)
+            {
+                return rootTreeNode;
+            }
+
+            var sgfRoot = rootContainer.Children[0];
+
+            if(sgfRoot.Properties.TryGetValue("SZ", out var sizeValues) && sizeValues.Count > 0)
+            {
+                string sizeText = sizeValues[0].Split(':')[0];
+                if(int.TryParse(sizeText, out int sz))
                 {
-                    x = coords.x;
-                    y = coords.y;
-                }
-                else
-                {
-                    isPass = true;
+                    boardSize = sz;
                 }
             }
 
-            data.Moves.Add(new MoveRecord(color, x, y, isPass));
+            rootTreeNode = ConvertSgfNode(sgfRoot, boardSize);
+            return rootTreeNode;
+        }
+
+        private static GameTreeNode ConvertSgfNode(SgfNode sgfNode, int boardSize)
+        {
+            var treeNode = new GameTreeNode();
+
+            if(sgfNode.Properties.TryGetValue("B", out var bVals) && bVals.Count > 0)
+            {
+                var (x, y) = ConvertCoords(bVals[0]);
+                bool isPass = string.IsNullOrWhiteSpace(bVals[0]) || bVals[0] == "tt";
+                treeNode.Move = new MoveRecord(Stone.Black, x, y, isPass);
+            }
+            else if (sgfNode.Properties.TryGetValue("W", out var wVals) && wVals.Count > 0)
+            {
+                var (x, y) = ConvertCoords(wVals[0]);
+                bool isPass = string.IsNullOrWhiteSpace(wVals[0]) || wVals[0] == "tt";
+                treeNode.Move = new MoveRecord(Stone.White, x, y, isPass);
+            }
+
+            AddSetupStones(sgfNode, "AB", Stone.Black, treeNode.SetupStones);
+            AddSetupStones(sgfNode, "AW", Stone.White, treeNode.SetupStones);
+            AddSetupStones(sgfNode, "AE", Stone.Empty, treeNode.SetupStones);
+
+            if(sgfNode.Properties.TryGetValue("C", out var cVals) && cVals.Count > 0)
+            {
+                treeNode.Comment = cVals[0];
+            }
+
+            foreach(var child in sgfNode.Children)
+            {
+                var childTreeNode = ConvertSgfNode(child, boardSize);
+                childTreeNode.Parent = treeNode;
+                treeNode.Children.Add(childTreeNode);
+            }
+
+            return treeNode;
         }
     }
 }

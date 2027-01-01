@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using static Gogame.Models.GoGame;
@@ -36,17 +37,72 @@ namespace Gogame.ViewModels
             Type = type;
         }
     }
+
+    //Game tree
+    public class GameTreeNode : ObservableObject
+    {
+        public MoveRecord? Move { get; set; }
+        public GameTreeNode? Parent { get; set; }
+        public ObservableCollection<GameTreeNode> Children { get; } = new();
+        public List<SgfSetupStone> SetupStones { get; set; } = new();
+        public string? Comment { get; set; }
+
+        // Move display in the TreeView
+        public string DisplayText
+        {
+            get
+            {
+                if(Move == null)
+                {
+                    return "Start";
+                }
+                string colorStr = Move.Color == Stone.Black ? "B" : "W";
+                if(Move.IsPass)
+                {
+                    return $"{colorStr} Pass";
+                }
+
+                // Position
+                char xChar = (char)('a' + Move.X);
+                char yChar = (char)('a' + Move.Y);
+                return $"{colorStr} {xChar}{yChar}";
+            }
+        }
+    }
+
     public partial class EditorViewModel : ViewModelBase
     {
         private readonly ApiClient _apiClient;
         private readonly LocalDbService _localDbService;
         private bool _isLocalHistory = false;
         public GoBoard Board { get; set; }
-        public List<MoveRecord> MoveHistory { get; } = new();
         public List<BoardMarker> Markers { get; } = new();
 
+        public GameTreeNode RootNode { get; private set; } = new();
         [ObservableProperty]
-        private int _currentMoveIndex = 0;
+        public GameTreeNode _currentNode = new();
+        [ObservableProperty]
+        private ObservableCollection<GameTreeNode> _treeRoot = new();
+        [ObservableProperty]
+        private GameTreeNode? _selectedTreeNode;
+        public string CurrentComment => CurrentNode?.Comment ?? string.Empty;
+        partial void OnSelectedTreeNodeChanged(GameTreeNode? value)
+        {
+            if(value != null && value != CurrentNode)
+            {
+                CurrentNode = value;
+                ReplayMoves();
+            }
+        }
+        partial void OnCurrentNodeChanged(GameTreeNode value)
+        {
+            if(SelectedTreeNode != value)
+            {
+                SelectedTreeNode = value;
+            }
+            OnPropertyChanged(nameof(CurrentComment));
+        }
+
 
         [ObservableProperty]
         private Stone _currentPlacingColor = Stone.Black;
@@ -84,13 +140,13 @@ namespace Gogame.ViewModels
         [RelayCommand]
         public void NewGame()
         {
-            _setupStones.Clear();
+            RootNode = new GameTreeNode();
+            CurrentNode = RootNode;
+            TreeRoot.Clear();
+            TreeRoot.Add(RootNode);
 
             Board = new GoBoard(Board.Size);
-            MoveHistory.Clear();
             Markers.Clear();
-
-            CurrentMoveIndex = 0;
             CurrentPlacingColor = Stone.Black;
 
             UpdateCaptures();
@@ -109,12 +165,15 @@ namespace Gogame.ViewModels
         private void ChangeSize(int size)
         {
             if (Board.Size == size) return;
-            _setupStones.Clear();
+            RootNode = new GameTreeNode();
+            CurrentNode = RootNode;
+            TreeRoot.Clear();
+            TreeRoot.Add(RootNode);
+
             Board = new GoBoard(size);
-            MoveHistory.Clear();
             Markers.Clear();
-            CurrentMoveIndex = 0;
             CurrentPlacingColor = Stone.Black;
+
             UpdateCaptures();
             BoardChanged?.Invoke();
         }
@@ -137,25 +196,27 @@ namespace Gogame.ViewModels
         // Place stone
         public void PlaceStone(int x, int y)
         {
-            // Cut future moves
-            if (CurrentMoveIndex < MoveHistory.Count)
+            var existingChild = CurrentNode.Children.FirstOrDefault(c =>
+                c.Move != null && !c.Move.IsPass && c.Move.X == x && c.Move.Y == y && c.Move.Color == CurrentPlacingColor);
+
+            if(existingChild != null)
             {
-                MoveHistory.RemoveRange(CurrentMoveIndex, MoveHistory.Count - CurrentMoveIndex);
+                CurrentNode = existingChild;
+            }
+            else
+            {
+                // New branch creation
+                var newMove = new MoveRecord(CurrentPlacingColor, x, y, false);
+                var newNode = new GameTreeNode
+                {
+                    Move = newMove,
+                    Parent = CurrentNode
+                };
+                CurrentNode.Children.Add(newNode);
+                CurrentNode = newNode;
             }
 
-            bool placed = Board.PlaceStone(x, y, CurrentPlacingColor);
-
-            if (placed)
-            {
-                Board.SwitchTurnAfterMove();
-                var move = new MoveRecord(CurrentPlacingColor, x, y, false);
-                MoveHistory.Add(move);
-                CurrentMoveIndex++;
-
-                CurrentPlacingColor = Board.CurrentPlayer;
-                UpdateCaptures();
-                BoardChanged?.Invoke();
-            }
+            ReplayMoves();
         }
 
         // Marker placement
@@ -175,19 +236,29 @@ namespace Gogame.ViewModels
         {
             if(!Board.IsOnBoard(x, y)) return;
 
-            if (Board.Board[x, y] == Stone.Empty)
+            var existing = CurrentNode.SetupStones.FirstOrDefault(s => s.X == x && s.Y == y);
+            if(existing != null)
             {
-                Board.Board[x, y] = Stone.Black;
-            }else if (Board.Board[x, y] == Stone.Black)
-            {
-                Board.Board[x, y] = Stone.White;
+                if(existing.Color == Stone.Black)
+                {
+                    existing.Color = Stone.White;
+                }
+                else
+                {
+                    CurrentNode.SetupStones.Remove(existing);
+                }
             }
             else
             {
-                Board.Board[x, y] = Stone.Empty;
+                CurrentNode.SetupStones.Add(new SgfSetupStone
+                {
+                    X = x,
+                    Y = y,
+                    Color = Stone.Black,
+                });
             }
 
-            BoardChanged?.Invoke();
+            ReplayMoves();
         }
 
 
@@ -195,9 +266,9 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private void StepForward()
         {
-            if(CurrentMoveIndex < MoveHistory.Count)
+            if(CurrentNode.Children.Count > 0)
             {
-                CurrentMoveIndex++;
+                CurrentNode = CurrentNode.Children[0];
                 ReplayMoves();
             }
         }
@@ -206,9 +277,9 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private void StepBack()
         {
-            if(CurrentMoveIndex > 0)
+            if(CurrentNode.Parent != null)
             {
-                CurrentMoveIndex--;
+                CurrentNode = CurrentNode.Parent;
                 ReplayMoves();
             }
         }
@@ -217,7 +288,7 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private void GoToStart()
         {
-            CurrentMoveIndex = 0;
+            CurrentNode = RootNode;
             ReplayMoves();
         }
 
@@ -225,7 +296,10 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private void GoToEnd()
         {
-            CurrentMoveIndex = MoveHistory.Count;
+            while(CurrentNode.Children.Count > 0)
+            {
+                CurrentNode = CurrentNode.Children[0];
+            }
             ReplayMoves();
         }
 
@@ -233,20 +307,26 @@ namespace Gogame.ViewModels
         [RelayCommand]
         private void Pass()
         {
-            // Cut future moves
-            if(CurrentMoveIndex < MoveHistory.Count)
+            var existingChild = CurrentNode.Children.FirstOrDefault(c =>
+                c.Move != null && c.Move.IsPass && c.Move.Color == CurrentPlacingColor);
+
+            if(existingChild != null)
             {
-                MoveHistory.RemoveRange(CurrentMoveIndex, MoveHistory.Count - CurrentMoveIndex);
+                CurrentNode = existingChild;
             }
-
-            var move = new MoveRecord(CurrentPlacingColor, -1, -1, true);
-            MoveHistory.Add(move);
-            CurrentMoveIndex++;
-
-            CurrentPlacingColor = CurrentPlacingColor == Stone.Black ? Stone.White : Stone.Black;
-            Board.Pass(move.Color);
-            UpdateCaptures();
-            BoardChanged?.Invoke();
+            else
+            {
+                var newMove = new MoveRecord(CurrentPlacingColor, -1, -1, true);
+                var newNode = new GameTreeNode
+                {
+                    Move = newMove,
+                    Parent = CurrentNode
+                };
+                CurrentNode.Children.Add(newNode);
+                CurrentNode = newNode;
+            }
+            
+            ReplayMoves();
         }
 
         // Reload of the board
@@ -254,31 +334,57 @@ namespace Gogame.ViewModels
         {
             Board.Reset();
 
-            foreach(var setupStone in _setupStones)
+            // Path trace from current node up to root
+            var path = new List<GameTreeNode>();
+            var temp = CurrentNode;
+            while(temp != null)
             {
-                if(Board.IsOnBoard(setupStone.X, setupStone.Y))
+                path.Add(temp);
+                temp = temp.Parent;
+            }
+            path.Reverse();
+
+            // Setup stones
+            foreach(var node in path)
+            {
+                foreach(var setup in node.SetupStones)
                 {
-                    Board.Board[setupStone.X, setupStone.Y] = setupStone.Color;
+                    if(Board.IsOnBoard(setup.X, setup.Y))
+                    {
+                        Board.Board[setup.X, setup.Y] = setup.Color;
+                    }
                 }
             }
 
+            // Replay moves
             CurrentPlacingColor = Stone.Black;
 
-            for(int i = 0; i < CurrentMoveIndex; i++)
+            foreach(var node in path)
             {
-                var move = MoveHistory[i];
-                if (move.IsPass)
+                if (node.Move != null)
                 {
-                    Board.Pass(move.Color);
-                }
-                else
-                {
-                    Board.PlaceStone(move.X, move.Y, move.Color);
-                    Board.SwitchTurnAfterMove();
+                    if (node.Move.IsPass)
+                    {
+                        Board.Pass(node.Move.Color);
+                        CurrentPlacingColor = node.Move.Color == Stone.Black ? Stone.White : Stone.Black;
+                    }
+                    else
+                    {
+                        bool placed = Board.PlaceStone(node.Move.X, node.Move.Y, node.Move.Color);
+                        if (placed)
+                        {
+                            Board.SwitchTurnAfterMove();
+                            CurrentPlacingColor = Board.CurrentPlayer;
+                        }
+                        else
+                        {
+                            // For illegal moves
+                            CurrentPlacingColor = node.Move.Color == Stone.Black ? Stone.White : Stone.Black;
+                        }
+                    }
                 }
             }
 
-            CurrentPlacingColor = Board.CurrentPlayer;
             UpdateCaptures();
             BoardChanged?.Invoke();
         }
@@ -312,7 +418,6 @@ namespace Gogame.ViewModels
         private string _errorMessage;
         [ObservableProperty]
         private bool _hasError = false;
-        private readonly List<SgfSetupStone> _setupStones = new();
         [ObservableProperty]
         private string? _errorImportSgfMessage;
         public bool HasImportSgfError => !string.IsNullOrWhiteSpace(ErrorImportSgfMessage);
@@ -442,19 +547,21 @@ namespace Gogame.ViewModels
 
                 if (!string.IsNullOrEmpty(sgfString))
                 {
-                    var parsed = SgfParser.ParseForEditor(sgfString);
+                    var root = SgfParser.ParseToTree(sgfString, out int size);
+                    RootNode = root;
+                    CurrentNode = RootNode;
 
-                    MoveHistory.Clear();
+                    TreeRoot.Clear();
+                    TreeRoot.Add(RootNode);
+
+                    Board = new GoBoard(size);
                     Markers.Clear();
+                    IsEditMode = false;
 
-                    Board = new GoBoard(parsed.BoardSize);
-                    MoveHistory.AddRange(parsed.Moves);
-
-                    CurrentMoveIndex = 0;
-                    CurrentPlacingColor = Stone.Black;
-
-                    // Jump to end of game for review
-                    CurrentMoveIndex = MoveHistory.Count;
+                    while (CurrentNode.Children.Count > 0)
+                    {
+                        CurrentNode = CurrentNode.Children[0];
+                    }
                     ReplayMoves();
                 }
             }catch (Exception ex)
@@ -469,7 +576,7 @@ namespace Gogame.ViewModels
         {
             try
             {
-                ErrorMessage = null;
+                ErrorImportSgfMessage = null;
 
                 if (string.IsNullOrWhiteSpace(sgf))
                 {
@@ -477,20 +584,21 @@ namespace Gogame.ViewModels
                     return false;
                 }
 
-                var parsed = SgfParser.ParseForEditor(sgf);
+                var root = SgfParser.ParseToTree(sgf, out int size);
+                RootNode = root;
+                CurrentNode = RootNode;
 
-                _setupStones.Clear();
-                _setupStones.AddRange(parsed.SetupStones);
+                TreeRoot.Clear();
+                TreeRoot.Add(RootNode);
 
-                MoveHistory.Clear();
+                Board = new GoBoard(size);
                 Markers.Clear();
+                IsEditMode = false;
 
-                Board = new GoBoard(parsed.BoardSize);
-
-                MoveHistory.AddRange(parsed.Moves);
-
-                // Start at the end of the imported game
-                CurrentMoveIndex = MoveHistory.Count;
+                while(CurrentNode.Children.Count > 0)
+                {
+                    CurrentNode = CurrentNode.Children[0];
+                }
 
                 ReplayMoves();
 

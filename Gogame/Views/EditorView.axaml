@@ -162,10 +162,11 @@
                 <TextBlock Grid.Row="0" Text="Game Tree" FontSize="18" Foreground="#E3E7EA" FontWeight="Medium" Margin="0,0,0,12"/>
 
                 <!-- SGF Tree -->
-                <TreeView Grid.Row="2"  Background="Transparent">
+                <TreeView Grid.Row="2" ItemsSource="{Binding TreeRoot}"
+                          SelectedItem="{Binding SelectedTreeNode, Mode=TwoWay}" Background="Transparent">
                     <TreeView.ItemTemplate>
-                        <TreeDataTemplate >
-                            <TextBlock  Foreground="#E3E7EA"/>
+                        <TreeDataTemplate DataType="vm:GameTreeNode" ItemsSource="{Binding Children}">
+                            <TextBlock Text="{Binding DisplayText}" Foreground="#E3E7EA" Margin="2"/>
                         </TreeDataTemplate>
                     </TreeView.ItemTemplate>
                 </TreeView>
@@ -174,7 +175,8 @@
                 <Border Grid.Row="3" Margin="0,12,0,0" Background="#1E2124" CornerRadius="6" Padding="12">
                   <StackPanel Spacing="8">
                         <TextBlock Text="Comments / Info" Foreground="#8B94A0" FontWeight="Medium"/>
-                        <TextBox AcceptsReturn="True" Height="80" Watermark="Add notes for this move..." Background="Transparent"/>
+                        <TextBox Text="{Binding CurrentComment}" AcceptsReturn="True" Height="80" 
+                                 Watermark="Add notes for this move..." Background="Transparent"/>
                     </StackPanel>
                 </Border>
             </Grid>
